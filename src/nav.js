@@ -42,6 +42,15 @@ export const NAV_GROUPS = [
     ],
   },
   {
+    // Wallet systems (WALLETSHOPS.md §6): the switch between the event wallet,
+    // Walletshops and Wallet Cashback, and the cashback wallets themselves.
+    label: 'Wallets',
+    items: [
+      { to: '/wallet-system', label: 'Wallet system', built: true },
+      { to: '/wallets', label: 'Cashback wallets', built: true },
+    ],
+  },
+  {
     label: 'Settings',
     items: [
       { to: '/admins', label: 'Admins', built: true, administrativeOnly: true },
