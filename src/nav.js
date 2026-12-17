@@ -15,6 +15,8 @@ export const NAV_GROUPS = [
     items: [
       { to: '/organizers', label: 'Organizers', built: true },
       { to: '/events', label: 'Events', built: true },
+      // Plans (PLANS.md §10.2): the venues users can post plans at.
+      { to: '/venues', label: 'Partner venues', built: true },
     ],
   },
   {
@@ -25,6 +27,8 @@ export const NAV_GROUPS = [
       { to: '/revenue', label: 'Revenue', built: true },
       { to: '/invitations', label: 'Invitations', built: true },
       { to: '/users', label: 'Users', built: true },
+      // Plans (PLANS.md §10.1): every plan, who posted it, what they paid.
+      { to: '/plans', label: 'Plans', built: true },
     ],
   },
   {
@@ -41,6 +45,9 @@ export const NAV_GROUPS = [
     label: 'Settings',
     items: [
       { to: '/admins', label: 'Admins', built: true, administrativeOnly: true },
+      // Both roles can read the plan token; only administrative admins can
+      // change it (the page and the backend both enforce that), so no nav gate.
+      { to: '/plans/settings', label: 'Plan settings', built: true },
     ],
   },
 ]

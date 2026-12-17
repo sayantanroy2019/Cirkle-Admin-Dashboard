@@ -25,6 +25,14 @@ import FnbEventCreatePage from './pages/fnb/FnbEventCreatePage'
 import FnbEventDetailPage from './pages/fnb/FnbEventDetailPage'
 import WalletSettingsPage from './pages/fnb/WalletSettingsPage'
 import WalletsPage from './pages/fnb/WalletsPage'
+import PartnerVenuesPage from './pages/plans/PartnerVenuesPage'
+import PartnerVenueCreatePage from './pages/plans/PartnerVenueCreatePage'
+import PartnerVenueEditPage from './pages/plans/PartnerVenueEditPage'
+import VenueDashboardPage from './pages/plans/VenueDashboardPage'
+import VenueDashboardPlanPage from './pages/plans/VenueDashboardPlanPage'
+import PlansPage from './pages/plans/PlansPage'
+import PlanDetailPage from './pages/plans/PlanDetailPage'
+import PlanSettingsPage from './pages/plans/PlanSettingsPage'
 import NotFoundPage from './pages/NotFoundPage'
 import { LANDING_PATH } from './nav'
 
@@ -64,6 +72,18 @@ export default function App() {
             <Route path="/fnb/settings" element={<WalletSettingsPage />} />
             <Route path="/fnb/wallets" element={<WalletsPage />} />
             <Route path="/fnb/:id" element={<FnbEventDetailPage />} />
+
+            {/* Plans (PLANS.md) — slice 1: partner venues, the token, oversight. */}
+            <Route path="/venues" element={<PartnerVenuesPage />} />
+            {/* /new before /:id so it isn't swallowed as a venue id. */}
+            <Route path="/venues/new" element={<PartnerVenueCreatePage />} />
+            <Route path="/venues/:id" element={<PartnerVenueEditPage />} />
+            <Route path="/venues/:id/dashboard" element={<VenueDashboardPage />} />
+            <Route path="/venues/:id/dashboard/:planId" element={<VenueDashboardPlanPage />} />
+            <Route path="/plans" element={<PlansPage />} />
+            {/* /settings before /:id so it isn't swallowed as a plan id. */}
+            <Route path="/plans/settings" element={<PlanSettingsPage />} />
+            <Route path="/plans/:id" element={<PlanDetailPage />} />
 
             {/* The portal's one role gate. Nested inside Layout so a BD admin
                 who types the URL still gets the sidebar around the refusal. */}
