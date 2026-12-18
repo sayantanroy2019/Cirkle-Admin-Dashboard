@@ -139,6 +139,7 @@ export default function UserDetailPage() {
   return (
     <>
       <PageHeader title={fullName(user.firstName, user.lastName)}>
+        <Button variant="secondary" to={`/wallets/${user.id}`}>Cashback wallet</Button>
         <Button variant="secondary" to="/users">
           Back to users
         </Button>

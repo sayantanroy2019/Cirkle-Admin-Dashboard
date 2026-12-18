@@ -33,6 +33,9 @@ import VenueDashboardPlanPage from './pages/plans/VenueDashboardPlanPage'
 import PlansPage from './pages/plans/PlansPage'
 import PlanDetailPage from './pages/plans/PlanDetailPage'
 import PlanSettingsPage from './pages/plans/PlanSettingsPage'
+import WalletSystemPage from './pages/wallets/WalletSystemPage'
+import CashbackWalletsPage from './pages/wallets/CashbackWalletsPage'
+import CashbackWalletDetailPage from './pages/wallets/CashbackWalletDetailPage'
 import NotFoundPage from './pages/NotFoundPage'
 import { LANDING_PATH } from './nav'
 
@@ -84,6 +87,10 @@ export default function App() {
             {/* /settings before /:id so it isn't swallowed as a plan id. */}
             <Route path="/plans/settings" element={<PlanSettingsPage />} />
             <Route path="/plans/:id" element={<PlanDetailPage />} />
+            {/* Wallet systems (WALLETSHOPS.md §6): the switch and the cashback wallets. */}
+            <Route path="/wallet-system" element={<WalletSystemPage />} />
+            <Route path="/wallets" element={<CashbackWalletsPage />} />
+            <Route path="/wallets/:userId" element={<CashbackWalletDetailPage />} />
 
             {/* The portal's one role gate. Nested inside Layout so a BD admin
                 who types the URL still gets the sidebar around the refusal. */}
