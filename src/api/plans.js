@@ -67,3 +67,16 @@ export const fieldErrors = (err) => {
   const fields = err?.response?.status === 400 ? err?.response?.data?.fields : null
   return fields && typeof fields === 'object' ? fields : {}
 }
+
+/* ── The plans pilot (§15, decision 57) ─────────────────────────────── */
+
+/** → { mode: 'pilot' | 'everyone', updatedAt, users: [{ id, phone, note, source, addedAt, addedBy, user: { id, firstName, city } | null, plansPosted }], attempted: [{ userId, phone, firstName, city, firstAttemptAt, lastAttemptAt, attempts, status: 'waitlisted' | 'added', pilotUserId }] } */
+export const getPilot = async () => (await api.get('/admin/plans/pilot')).data
+/** Administrative only, audited. 400 invalid_mode. */
+export const updatePilotMode = async (mode) => (await api.put('/admin/plans/pilot/mode', { mode })).data
+/** Nothing saved. → [{ input, phone, status: 'new' | 'already_listed' | 'duplicate' | 'invalid', user: { firstName, city } | null }] */
+export const previewPilotPhones = async (phones) => (await api.post('/admin/plans/pilot/preview', { phones })).data.rows
+/** Administrative only, audited. phones typed/pasted, or userIds from the Attempted tab. 400 invalid_phones { invalid }. → { added, alreadyListed, ...getPilot() } */
+export const addPilotUsers = async ({ phones, userIds, note }) => (await api.post('/admin/plans/pilot/users', { phones, userIds, note })).data
+/** Administrative only, audited. → getPilot() shape. */
+export const removePilotUser = async (id) => (await api.delete(`/admin/plans/pilot/users/${id}`)).data
