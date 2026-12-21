@@ -17,6 +17,8 @@ export const NAV_GROUPS = [
       { to: '/events', label: 'Events', built: true },
       // Plans (PLANS.md §10.2): the venues users can post plans at.
       { to: '/venues', label: 'Partner venues', built: true },
+      // The plans pilot (PLANS.md §15): who may post while the founder pilots it, and who tried.
+      { to: '/plans/pilot', label: 'Pilot users', built: true },
     ],
   },
   {

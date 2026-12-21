@@ -33,6 +33,7 @@ import VenueDashboardPlanPage from './pages/plans/VenueDashboardPlanPage'
 import PlansPage from './pages/plans/PlansPage'
 import PlanDetailPage from './pages/plans/PlanDetailPage'
 import PlanSettingsPage from './pages/plans/PlanSettingsPage'
+import PilotUsersPage from './pages/plans/PilotUsersPage'
 import WalletSystemPage from './pages/wallets/WalletSystemPage'
 import CashbackWalletsPage from './pages/wallets/CashbackWalletsPage'
 import CashbackWalletDetailPage from './pages/wallets/CashbackWalletDetailPage'
@@ -86,6 +87,7 @@ export default function App() {
             <Route path="/plans" element={<PlansPage />} />
             {/* /settings before /:id so it isn't swallowed as a plan id. */}
             <Route path="/plans/settings" element={<PlanSettingsPage />} />
+            <Route path="/plans/pilot" element={<PilotUsersPage />} />
             <Route path="/plans/:id" element={<PlanDetailPage />} />
             {/* Wallet systems (WALLETSHOPS.md §6): the switch and the cashback wallets. */}
             <Route path="/wallet-system" element={<WalletSystemPage />} />
