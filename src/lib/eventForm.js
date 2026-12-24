@@ -211,7 +211,7 @@ export const formToCreatePayload = (form) => ({
  * An empty result means "nothing changed" — the caller must short-circuit
  * rather than send it, because an empty PATCH body is a 400.
  */
-export const changedEventFields = (form, original) => {
+export const changedEventFields = (form, original, { datesDerived = false } = {}) => {
   const current = formToCreatePayload(form)
   const baseline = formToCreatePayload(eventToForm(original))
 
@@ -220,6 +220,12 @@ export const changedEventFields = (form, original) => {
     // startsAt/endsAt round-trip through local-input strings on both sides, so
     // comparing the built payloads avoids false diffs from formatting alone.
     if (value !== baseline[key]) payload[key] = value
+  }
+  // While a trip has departures its start and end are derived from them, and
+  // the backend answers 409 to any attempt to send them. Never do.
+  if (datesDerived) {
+    delete payload.startsAt
+    delete payload.endsAt
   }
   return payload
 }

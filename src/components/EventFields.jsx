@@ -18,6 +18,9 @@ export default function EventFields({
   errors = {},
   options,
   disabled = false,
+  // True while the trip has departures: its start and end are derived from
+  // the dates, and the backend refuses to change the category or the type.
+  datesDerived = false,
 }) {
   return (
     <div className="space-y-5">
@@ -50,7 +53,8 @@ export default function EventFields({
           error={errors.categoryId}
           options={options.categories}
           placeholder="Choose a category"
-          disabled={disabled}
+          hint={datesDerived ? 'Fixed while the trip has departures.' : undefined}
+          disabled={disabled || datesDerived}
         />
         <Select
           label="City"
@@ -63,25 +67,32 @@ export default function EventFields({
         />
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field
-          label="Starts at"
-          type="datetime-local"
-          value={form.startsAt}
-          onChange={setField('startsAt')}
-          error={errors.startsAt}
-          disabled={disabled}
-        />
-        <Field
-          label="Ends at"
-          type="datetime-local"
-          value={form.endsAt}
-          onChange={setField('endsAt')}
-          error={errors.endsAt}
-          hint="Optional."
-          disabled={disabled}
-        />
-      </div>
+      {datesDerived ? (
+        <p className="rounded-lg border border-dashed border-gray-300 bg-gray-50/50 px-4 py-3 text-sm text-gray-600">
+          This trip leaves on several dates, so its start and end come from the departures below — the
+          first date it leaves and the last date it returns.
+        </p>
+      ) : (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field
+            label="Starts at"
+            type="datetime-local"
+            value={form.startsAt}
+            onChange={setField('startsAt')}
+            error={errors.startsAt}
+            disabled={disabled}
+          />
+          <Field
+            label="Ends at"
+            type="datetime-local"
+            value={form.endsAt}
+            onChange={setField('endsAt')}
+            error={errors.endsAt}
+            hint="Optional."
+            disabled={disabled}
+          />
+        </div>
+      )}
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
@@ -103,7 +114,8 @@ export default function EventFields({
           onChange={setField('eventType')}
           error={errors.eventType}
           options={EVENT_TYPE_OPTIONS}
-          disabled={disabled}
+          hint={datesDerived ? 'Fixed while the trip has departures.' : undefined}
+          disabled={disabled || datesDerived}
         />
       </div>
 
