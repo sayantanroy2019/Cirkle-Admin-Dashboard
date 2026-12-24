@@ -7,6 +7,7 @@ import { errorMessage } from '../lib/errors'
 import { EVENT_TYPE_LABELS, formatDateTime, isPast } from '../lib/format'
 import { changedEventFields, eventToForm, validateEventForm } from '../lib/eventForm'
 import { isCancelled } from '../lib/eventDeletion'
+import { DEPARTURE_CATEGORY, departuresAllowedFor, describeDepartures, hasDepartures } from '../lib/departures'
 import PageHeader from '../components/PageHeader'
 import Button from '../components/Button'
 import Alert from '../components/Alert'
@@ -16,6 +17,7 @@ import ItineraryUploader from '../components/ItineraryUploader'
 import GalleryManager from '../components/GalleryManager'
 import LineupManager from '../components/LineupManager'
 import TicketCategories from '../components/TicketCategories'
+import DeparturesCard from '../components/DeparturesCard'
 import CouponManager from '../components/CouponManager'
 import PromoPopupCard from '../components/PromoPopupCard'
 import DeleteEventCard from '../components/DeleteEventCard'
@@ -82,6 +84,21 @@ export default function EventDetailPage() {
    */
   const applyUpdate = (updated) => setEvent((prev) => ({ ...prev, ...updated }))
 
+  /**
+   * Departures change the event's own start and end on the server, so after
+   * any departure change the event is re-read quietly — no spinner, no form
+   * reset beyond the dates themselves.
+   */
+  const refreshAfterDepartures = async () => {
+    try {
+      const data = await getEvent(id)
+      setEvent(data)
+      setForm((f) => ({ ...f, startsAt: eventToForm(data).startsAt, endsAt: eventToForm(data).endsAt }))
+    } catch (err) {
+      setSaveError(errorMessage(err, "Saved, but couldn't reload the event. Refresh the page."))
+    }
+  }
+
   const setField = (key) => (e) => {
     const { value } = e.target
     setForm((f) => ({ ...f, [key]: value }))
@@ -100,7 +117,7 @@ export default function EventDetailPage() {
     submitEvent.preventDefault()
     if (saving) return
 
-    const payload = changedEventFields(form, event)
+    const payload = changedEventFields(form, event, { datesDerived: hasDepartures(event) })
     const startsAtChanged = 'startsAt' in payload
 
     // The backend only enforces the future-date rule when startsAt is in the
@@ -157,7 +174,9 @@ export default function EventDetailPage() {
     )
   }
 
-  const past = isPast(event.startsAt)
+  const withDepartures = hasDepartures(event)
+  // A trip with several dates is "past" once its LAST departure has returned.
+  const past = withDepartures ? isPast(event.endsAt) : isPast(event.startsAt)
   // Cancelled = read-only. The backend refuses every mutation with 409
   // anyway; disabling the controls here just stops the admin finding that
   // out one button at a time.
@@ -187,7 +206,7 @@ export default function EventDetailPage() {
         >
           {cancelled ? 'Cancelled' : past ? 'Past' : 'Upcoming'}
         </span>
-        <span>{formatDateTime(event.startsAt)}</span>
+        <span>{withDepartures ? describeDepartures(event.departures) : formatDateTime(event.startsAt)}</span>
         <span>{EVENT_TYPE_LABELS[event.eventType] ?? event.eventType}</span>
         <span>
           {event.organizer ? (
@@ -242,6 +261,7 @@ export default function EventDetailPage() {
                 errors={errors}
                 options={options}
                 disabled={saving}
+                datesDerived={withDepartures}
               />
 
               {!cancelled && (
@@ -252,6 +272,31 @@ export default function EventDetailPage() {
             </form>
           </Card>
         </div>
+
+        {event.categoryId === DEPARTURE_CATEGORY && (
+          <Card
+            title="Departures"
+            description="A trip that leaves on several dates. Set the time of day and how long it lasts once, then pick the dates on the calendar. Buyers choose a date before they choose a ticket; one person can hold one ticket per date."
+          >
+            {departuresAllowedFor(event) ? (
+              <DeparturesCard
+                eventId={id}
+                saved={{
+                  departureTime: event.departureTime,
+                  departureDurationMinutes: event.departureDurationMinutes,
+                  departures: event.departures ?? [],
+                }}
+                categories={event.categories ?? []}
+                onChange={refreshAfterDepartures}
+              />
+            ) : (
+              <p className="rounded-lg border border-dashed border-gray-300 bg-gray-50/50 px-4 py-6 text-center text-sm text-gray-500">
+                Departures are for open-to-all trips only. Change the event type to Open above to give this
+                trip more than one date.
+              </p>
+            )}
+          </Card>
+        )}
 
         <Card
           title="Itinerary"
