@@ -203,6 +203,23 @@ export default function EventFields({
             autoComplete="off"
           />
         </div>
+
+        {/* The event's WhatsApp group (24 Dec 2026): shown near the top of the
+            consumer event page as a "Join WhatsApp group" call to action. Left
+            empty, the event page shows no button at all (founder's rule).
+            Only a group invite link is accepted; the backend enforces it too. */}
+        <div className="mt-4">
+          <Field
+            label="WhatsApp group link"
+            value={form.whatsappGroupUrl}
+            onChange={setField('whatsappGroupUrl')}
+            error={errors.whatsappGroupUrl}
+            hint="Optional. Filled, the event page shows a Join WhatsApp group button; empty, no button. In WhatsApp: group info → Invite via link → Copy link. Logged-in users see the link; visitors are asked to log in first."
+            disabled={disabled}
+            placeholder="https://chat.whatsapp.com/…"
+            autoComplete="off"
+          />
+        </div>
       </fieldset>
     </div>
   )

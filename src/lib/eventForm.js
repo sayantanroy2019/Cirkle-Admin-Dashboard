@@ -1,4 +1,5 @@
 import { isoToLocalInput, localInputToIso, paiseToRupeeInput, rupeeInputToPaise } from './format'
+import { isInvalidWhatsAppGroupUrl, WHATSAPP_GROUP_ERROR } from './whatsappGroup'
 
 /**
  * Shared shape, validation and payload-building for the event form, so create
@@ -53,6 +54,7 @@ export const emptyEventForm = () => ({
   requireInstagram: false,
   requireLinkedin: false,
   googleFormUrl: '',
+  whatsappGroupUrl: '',
   whosGoingMin: '',
   platformFeeRupees: '',
 })
@@ -77,6 +79,7 @@ export const eventToForm = (event) => ({
   requireInstagram: Boolean(event.requireInstagram),
   requireLinkedin: Boolean(event.requireLinkedin),
   googleFormUrl: event.googleFormUrl ?? '',
+  whatsappGroupUrl: event.whatsappGroupUrl ?? '',
   whosGoingMin: String(event.whosGoingMin ?? 0),
   // Stored in paise; the form edits rupees. 0 shows as '0'.
   platformFeeRupees: paiseToRupeeInput(event.platformFeePaise ?? 0),
@@ -168,6 +171,12 @@ export const validateEventForm = (form, { requireAll, enforceFutureStart }) => {
     }
   }
 
+  // Mirrors the backend rule: only a WhatsApp GROUP invite link — it renders
+  // as a prominent "Join the WhatsApp group" button on the consumer event page.
+  if (isInvalidWhatsAppGroupUrl(form.whatsappGroupUrl)) {
+    errors.whatsappGroupUrl = WHATSAPP_GROUP_ERROR
+  }
+
   return errors
 }
 
@@ -189,6 +198,7 @@ export const formToCreatePayload = (form) => ({
   requireInstagram: Boolean(form.requireInstagram),
   requireLinkedin: Boolean(form.requireLinkedin),
   googleFormUrl: form.googleFormUrl.trim() || null,
+  whatsappGroupUrl: form.whatsappGroupUrl.trim() || null,
   // Blank = 0 = always show the Who's Going section.
   whosGoingMin: String(form.whosGoingMin ?? '').trim() === '' ? 0 : Number(form.whosGoingMin),
   // Per-person platform fee, entered in rupees, sent in paise. Blank = 0.
