@@ -1,6 +1,6 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getPlan } from '../../api/plans'
+import { getPlan, returnBillPaymentCashback } from '../../api/plans'
 import useAsync from '../../hooks/useAsync'
 import { errorMessage } from '../../lib/errors'
 import { formatDateTime, formatPaise, fullName, titleCaseOrDash, EVENT_TYPE_LABELS } from '../../lib/format'
@@ -11,6 +11,9 @@ import Badge from '../../components/Badge'
 import Spinner from '../../components/Spinner'
 import DetailList from '../../components/DetailList'
 import { Phone } from '../../components/Contact'
+import Alert from '../../components/Alert'
+import { useCanRefund } from '../../store/authStore'
+import { cashbackReturnedLabel, returnCashbackPrompt } from '../../lib/cashbackReturn'
 
 /**
  * One plan (PLANS.md §10.1): what the poster wrote, who they are, and the
@@ -26,6 +29,25 @@ export default function PlanDetailPage() {
   const { id } = useParams()
   const fetcher = useCallback(() => getPlan(id), [id])
   const { data: plan, loading, error, reload } = useAsync(fetcher)
+  // The cashback half of refunding a bill payment (WALLETSHOPS.md §4A.3):
+  // the money part is refunded in Razorpay by hand, the cashback part here.
+  const canRefund = useCanRefund()
+  const [notice, setNotice] = useState(null)
+  const [returning, setReturning] = useState(null)
+
+  const returnCashback = async (b) => {
+    const reason = window.prompt(returnCashbackPrompt(b.cashback.amountPaise))
+    if (reason === null) return
+    if (!reason.trim()) { setNotice({ tone: 'error', text: 'A reason is required.' }); return }
+    setReturning(b.id); setNotice(null)
+    try {
+      const result = await returnBillPaymentCashback(id, b.id, reason.trim())
+      setNotice({ tone: 'success', text: `Returned ${formatPaise(result.returned.amountPaise)} of cashback to the payer's wallet.` })
+      await reload()
+    } catch (err) {
+      setNotice({ tone: 'error', text: errorMessage(err, "Couldn't return the cashback.") })
+    } finally { setReturning(null) }
+  }
 
   if (loading && !plan) return <p className="flex items-center gap-2 py-16 text-sm text-gray-500"><Spinner />Loading plan…</p>
   if (error) {
@@ -141,6 +163,8 @@ export default function PlanDetailPage() {
         )}
       </section>
 
+      {notice && <Alert tone={notice.tone} className="mt-5" onDismiss={() => setNotice(null)}>{notice.text}</Alert>}
+
       {/* The bill at the venue (PLANS.md §7.5, §7.6; slice 4): what the venue entered, the scans, the group's payments, settlement. */}
       {p.bill && (
         <section className="mt-5 rounded-xl border border-gray-200 p-5">
@@ -173,6 +197,7 @@ export default function PlanDetailPage() {
                     <th className="py-2 pr-4">Part of bill</th>
                     <th className="py-2 pr-4">Discount</th>
                     <th className="py-2 pr-4">Charged</th>
+                    <th className="py-2 pr-4">Cashback</th>
                     <th className="py-2 pr-4">When</th>
                     <th className="py-2">Razorpay payment</th>
                   </tr>
@@ -185,8 +210,21 @@ export default function PlanDetailPage() {
                       <td className="py-2 pr-4 tabular-nums">{formatPaise(b.grossPaise)}</td>
                       <td className="py-2 pr-4 tabular-nums">{b.discountPaise > 0 ? `${formatPaise(b.discountPaise)} (${b.discountPct}%)` : '—'}</td>
                       <td className="py-2 pr-4 tabular-nums font-medium">{formatPaise(b.chargedPaise)}</td>
+                      {/* Paid partly with Cirkle cashback (WALLETSHOPS.md §4A.3); Return cashback is the refund's cashback half. */}
+                      <td className="py-2 pr-4 tabular-nums">
+                        {b.cashbackPaise > 0 ? (
+                          <span>
+                            {formatPaise(b.cashbackPaise)}
+                            {cashbackReturnedLabel(b.cashback) ? (
+                              <span className="block text-xs text-gray-500">{cashbackReturnedLabel(b.cashback)}</span>
+                            ) : canRefund && b.cashback ? (
+                              <span className="mt-1 block"><Button variant="secondary" onClick={() => returnCashback(b)} loading={returning === b.id}>Return cashback</Button></span>
+                            ) : null}
+                          </span>
+                        ) : '—'}
+                      </td>
                       <td className="py-2 pr-4 text-gray-600">{formatDateTime(b.paidAt)}</td>
-                      <td className="py-2 font-mono text-xs text-gray-600">{b.razorpayPaymentId ?? '—'}</td>
+                      <td className="py-2 font-mono text-xs text-gray-600">{b.razorpayPaymentId ?? (b.cashbackPaise > 0 && b.moneyPaise === 0 ? 'Cashback only' : '—')}</td>
                     </tr>
                   ))}
                 </tbody>

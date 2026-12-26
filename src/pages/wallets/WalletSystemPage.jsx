@@ -3,21 +3,25 @@ import { getWalletSettings, updateWalletSettings } from '../../api/walletSystems
 import useAsync from '../../hooks/useAsync'
 import { useIsAdministrative } from '../../store/authStore'
 import { errorMessage } from '../../lib/errors'
-import { formatDateTime } from '../../lib/format'
-import { WALLET_SYSTEMS, systemLabel } from '../../lib/walletSystems'
+import { formatDateTime, paiseToRupeeInput, rupeeInputToPaise } from '../../lib/format'
+import { WALLET_SYSTEMS, SPEND_AVENUES, systemLabel } from '../../lib/walletSystems'
 import PageHeader from '../../components/PageHeader'
 import Field from '../../components/Field'
+import Checkbox from '../../components/Checkbox'
 import Button from '../../components/Button'
 import Alert from '../../components/Alert'
 import Spinner from '../../components/Spinner'
 
+const MIN_PURCHASE_MAX_RUPEES = 100000
+
 /**
  * Wallet system (WALLETSHOPS.md §3, §6): the switch between the event wallet,
- * Walletshops and Wallet Cashback, and the two cashback settings — how many
- * days a grant lives (decision 9) and the largest share of a purchase
- * cashback may cover (decision 10). Both roles can read; only administrative
- * admins can change anything (the backend enforces manage_wallet_settings
- * and audits every change with from/to).
+ * Walletshops and Wallet Cashback, and the cashback settings — how many days
+ * a grant lives (decision 9), the largest share of a purchase cashback may
+ * cover (decision 10), where cashback may be spent (decision 14) and the
+ * smallest purchase it may be applied to (decision 15). Both roles can read;
+ * only administrative admins can change anything (the backend enforces
+ * manage_wallet_settings and audits every change with from/to).
  */
 export default function WalletSystemPage() {
   const { data, loading, error, reload } = useAsync(getWalletSettings)
@@ -28,7 +32,15 @@ export default function WalletSystemPage() {
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (data) setForm({ walletSystem: data.walletSystem, expiryDays: String(data.cashbackExpiryDays), capPercent: String(data.cashbackCapPercent) })
+    if (data) {
+      setForm({
+        walletSystem: data.walletSystem,
+        expiryDays: String(data.cashbackExpiryDays),
+        capPercent: String(data.cashbackCapPercent),
+        minPurchaseRupees: paiseToRupeeInput(data.cashbackMinPurchasePaise ?? 0),
+        spend: { planHost: true, planJoiner: true, ticket: true, ...(data.cashbackSpend ?? {}) },
+      })
+    }
   }, [data])
 
   const update = (patch) => { setForm((f) => ({ ...f, ...patch })); setFieldErrors({}); setNotice(null) }
@@ -37,15 +49,28 @@ export default function WalletSystemPage() {
     e.preventDefault()
     const expiryDays = Number(form.expiryDays)
     const capPercent = Number(form.capPercent)
+    const minPurchasePaise = String(form.minPurchaseRupees ?? '').trim() === '' ? 0 : rupeeInputToPaise(form.minPurchaseRupees)
     const errors = {}
     if (!Number.isInteger(expiryDays) || expiryDays < 1 || expiryDays > 3650) errors.expiryDays = 'Enter a whole number of days from 1 to 3650.'
     if (!Number.isInteger(capPercent) || capPercent < 1 || capPercent > 100) errors.capPercent = 'Enter a whole number from 1 to 100.'
+    if (minPurchasePaise === null || minPurchasePaise > MIN_PURCHASE_MAX_RUPEES * 100) errors.minPurchaseRupees = `Enter a ₹ amount from 0 to ${MIN_PURCHASE_MAX_RUPEES.toLocaleString('en-IN')} (0 = no minimum).`
     if (Object.keys(errors).length) { setFieldErrors(errors); return }
     setSaving(true); setNotice(null)
     try {
-      await updateWalletSettings({ walletSystem: form.walletSystem, cashbackExpiryDays: expiryDays, cashbackCapPercent: capPercent })
+      await updateWalletSettings({
+        walletSystem: form.walletSystem,
+        cashbackExpiryDays: expiryDays,
+        cashbackCapPercent: capPercent,
+        cashbackMinPurchasePaise: minPurchasePaise,
+        cashbackSpend: form.spend,
+      })
       const flipped = form.walletSystem !== data.walletSystem
-      setNotice({ tone: 'success', text: flipped ? `Saved. Every user's Wallet tab is now ${systemLabel(form.walletSystem)}.` : 'Saved. New grants use the new expiry; the cap applies to the next payment.' })
+      setNotice({
+        tone: 'success',
+        text: flipped
+          ? `Saved. Every user's Wallet tab is now ${systemLabel(form.walletSystem)}.`
+          : 'Saved. New grants use the new expiry; the cap, the minimum and the places to spend apply from the next payment.',
+      })
       await reload()
     } catch (err) {
       setNotice({ tone: 'error', text: errorMessage(err, "Couldn't save the wallet settings.") })
@@ -64,6 +89,7 @@ export default function WalletSystemPage() {
   if (form === null) return null
 
   const flipping = form.walletSystem !== data.walletSystem
+  const nothingOn = SPEND_AVENUES.every((a) => !form.spend[a.key])
 
   return (
     <>
@@ -122,6 +148,44 @@ export default function WalletSystemPage() {
               error={fieldErrors.capPercent}
               disabled={!canEdit || saving}
               hint="The largest share of a ticket or bill cashback may cover. 100 switches the cap off."
+            />
+          </div>
+          <p className="mt-4 text-xs text-gray-500">
+            How much a purchase <span className="font-medium text-gray-700">earns</span> is set on each partner venue (Plans → Partner venues) and on each event (Events → edit), as a flat amount or a percent of the money paid.
+          </p>
+        </section>
+
+        {/* Decisions 14 and 15 (26 Dec 2026): where cashback may be spent, and
+            the smallest purchase it may be applied to. */}
+        <section className="rounded-xl border border-gray-200 p-5">
+          <h2 className="text-sm font-semibold text-gray-900">Where cashback can be spent</h2>
+          <p className="mt-1 text-xs text-gray-500">
+            Turn a place off and its Use cashback button disappears; the server refuses it too. Cashback already earned stays in the wallet. Plan tokens are never payable with cashback.
+          </p>
+          <div className="mt-4 space-y-3">
+            {SPEND_AVENUES.map((a) => (
+              <Checkbox
+                key={a.key}
+                label={a.label}
+                hint={a.hint}
+                checked={!!form.spend[a.key]}
+                onChange={(e) => update({ spend: { ...form.spend, [a.key]: e.target.checked } })}
+                disabled={!canEdit || saving}
+              />
+            ))}
+          </div>
+          {nothingOn && (
+            <Alert tone="warning" className="mt-4">With every place off, nobody can spend cashback anywhere. It keeps accruing and expiring as usual.</Alert>
+          )}
+          <div className="mt-5 max-w-xs">
+            <Field
+              label="Minimum purchase (₹)"
+              inputMode="decimal"
+              value={form.minPurchaseRupees}
+              onChange={(e) => update({ minPurchaseRupees: e.target.value })}
+              error={fieldErrors.minPurchaseRupees}
+              disabled={!canEdit || saving}
+              hint="A ticket or bill must reach this amount before cashback can be applied to it. 0 = no minimum."
             />
           </div>
         </section>

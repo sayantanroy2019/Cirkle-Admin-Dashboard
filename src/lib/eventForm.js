@@ -1,5 +1,6 @@
 import { isoToLocalInput, localInputToIso, paiseToRupeeInput, rupeeInputToPaise } from './format'
 import { isInvalidWhatsAppGroupUrl, WHATSAPP_GROUP_ERROR } from './whatsappGroup'
+import { cashbackRuleToForm, validateCashbackForm } from './cashbackRule'
 
 /**
  * Shared shape, validation and payload-building for the event form, so create
@@ -57,6 +58,9 @@ export const emptyEventForm = () => ({
   whatsappGroupUrl: '',
   whosGoingMin: '',
   platformFeeRupees: '',
+  // Cashback on tickets (WALLETSHOPS.md decision 17): '' = none.
+  cashbackType: '',
+  cashbackAmount: '',
 })
 
 /** An API event → form strings. Nulls become '' so inputs stay controlled. */
@@ -83,6 +87,7 @@ export const eventToForm = (event) => ({
   whosGoingMin: String(event.whosGoingMin ?? 0),
   // Stored in paise; the form edits rupees. 0 shows as '0'.
   platformFeeRupees: paiseToRupeeInput(event.platformFeePaise ?? 0),
+  ...cashbackRuleToForm(event.cashback),
 })
 
 const parsePositiveInt = (value) => {
@@ -144,6 +149,11 @@ export const validateEventForm = (form, { requireAll, enforceFutureStart }) => {
     }
   }
 
+  // Mirrors the backend rule for the event's cashback (WALLETSHOPS.md
+  // decision 17): a flat ₹1 to ₹10,000, or a whole percent 1 to 100.
+  const cashback = validateCashbackForm(form)
+  if (cashback.error) errors.cashbackAmount = cashback.error
+
   if (requireAll && !String(form.targetGroupSize).trim()) {
     errors.targetGroupSize = 'Enter a target group size.'
   } else if (String(form.targetGroupSize).trim()) {
@@ -203,6 +213,8 @@ export const formToCreatePayload = (form) => ({
   whosGoingMin: String(form.whosGoingMin ?? '').trim() === '' ? 0 : Number(form.whosGoingMin),
   // Per-person platform fee, entered in rupees, sent in paise. Blank = 0.
   platformFeePaise: String(form.platformFeeRupees ?? '').trim() === '' ? 0 : (rupeeInputToPaise(form.platformFeeRupees) ?? 0),
+  // { type: 'flat', amountPaise } | { type: 'percent', percent } | null.
+  cashback: validateCashbackForm(form).payload ?? null,
 })
 
 /**
@@ -219,7 +231,11 @@ export const changedEventFields = (form, original, { datesDerived = false } = {}
   for (const [key, value] of Object.entries(current)) {
     // startsAt/endsAt round-trip through local-input strings on both sides, so
     // comparing the built payloads avoids false diffs from formatting alone.
-    if (value !== baseline[key]) payload[key] = value
+    // cashback is an object (or null): compare by value, not identity.
+    const same = value !== null && typeof value === 'object'
+      ? JSON.stringify(value) === JSON.stringify(baseline[key])
+      : value === baseline[key]
+    if (!same) payload[key] = value
   }
   // While a trip has departures its start and end are derived from them, and
   // the backend answers 409 to any attempt to send them. Never do.
