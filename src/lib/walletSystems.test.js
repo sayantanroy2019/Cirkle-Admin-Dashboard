@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { systemLabel, grantStatus, daysUntil, defaultExpiryDate, dateInputToIso } from './walletSystems'
+import { systemLabel, grantStatus, daysUntil, defaultExpiryDate, dateInputToIso, SPEND_AVENUES } from './walletSystems'
 
 describe('walletSystems helpers', () => {
+  it('names the three places cashback can be spent as the API keys them', () => {
+    expect(SPEND_AVENUES.map((a) => a.key)).toEqual(['planHost', 'planJoiner', 'ticket'])
+    for (const a of SPEND_AVENUES) expect(a.label.length).toBeGreaterThan(0)
+  })
+
   it('labels the three switch positions and falls back to the id', () => {
     expect(systemLabel('event')).toBe('Event wallet')
     expect(systemLabel('walletshops')).toBe('Walletshops')

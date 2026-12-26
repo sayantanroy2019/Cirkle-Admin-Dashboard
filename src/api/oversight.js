@@ -54,6 +54,14 @@ export const getOrder = async (id) => {
 }
 
 /**
+ * Return the cashback part of an order to the buyer's wallet (WALLETSHOPS.md
+ * §4A.3): the cashback half of a refund, done once the money part has been
+ * refunded in Razorpay by hand. Audited; needs the refunds capability.
+ * → { returned: { amountPaise, restoredPaise, regrantedPaise }, cashback }
+ */
+export const returnOrderCashback = async (id, reason) => (await api.post(`/admin/orders/${id}/return-cashback`, { reason })).data
+
+/**
  * `<input type="date">` gives a local calendar day. Turn a from/to pair into
  * the UTC instants that actually bracket those days for the admin's timezone.
  */

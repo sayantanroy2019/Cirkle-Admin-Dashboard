@@ -19,6 +19,9 @@ export const listPlans = async (params) => {
   return { rows: data.data ?? [], total: data.total ?? 0, limit: data.limit ?? 50, offset: data.offset ?? 0 }
 }
 export const getPlan = async (id) => (await api.get(`/admin/plans/${id}`)).data.plan
+/** The cashback half of refunding a bill payment (WALLETSHOPS.md §4A.3); audited, needs the refunds capability. */
+export const returnBillPaymentCashback = async (planId, paymentId, reason) =>
+  (await api.post(`/admin/plans/${planId}/bill/payments/${paymentId}/return-cashback`, { reason })).data
 
 /* ── Partner venues (§10.2) ────────────────────────────────────────── */
 

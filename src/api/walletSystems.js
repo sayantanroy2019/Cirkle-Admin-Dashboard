@@ -22,3 +22,9 @@ export const getWallet = async (userId) => (await api.get(`/admin/wallet-systems
 /** payload: { amountPaise, reason, expiresAt? } → the detail shape plus `grant` */
 export const grantCashback = async (userId, payload) => (await api.post(`/admin/wallet-systems/wallets/${userId}/cashback`, payload)).data
 export const reverseCashbackGrant = async (grantId, reason) => (await api.post(`/admin/wallet-systems/grants/${grantId}/reverse`, { reason })).data
+
+/**
+ * The Cashback block on Revenue (WALLETSHOPS.md §11 slice 5): totals,
+ * by rule, by place and the last twelve months. A liability, never revenue.
+ */
+export const getCashbackRevenue = async () => (await api.get('/admin/revenue/cashback')).data

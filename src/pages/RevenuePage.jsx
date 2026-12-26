@@ -1,5 +1,7 @@
 import { getRevenue, listRevenueByEvent } from '../api/oversight'
 import { getPlansRevenue, listPlansRevenueByVenue } from '../api/plans'
+import { getCashbackRevenue } from '../api/walletSystems'
+import { ruleLabel, kindLabel, monthLabel, spentByKindLine } from '../lib/cashbackRevenue'
 import usePaginatedList from '../hooks/usePaginatedList'
 import useAsync from '../hooks/useAsync'
 import { errorMessage } from '../lib/errors'
@@ -54,6 +56,9 @@ export default function RevenuePage() {
   const byVenue = usePaginatedList(listPlansRevenueByVenue, {
     errorLabel: "Couldn't load per-venue plan revenue.",
   })
+  // Cashback (WALLETSHOPS.md §11 slice 5): a marketing liability, never revenue.
+  const cashback = useAsync(getCashbackRevenue)
+  const c = cashback.data
 
   const columns = [
     {
@@ -278,6 +283,105 @@ export default function RevenuePage() {
           onPageChange: byVenue.setPage,
         }}
       />
+
+      <h2 className="mt-10 mb-1 text-base font-semibold tracking-tight text-gray-900">Cashback</h2>
+      <p className="mb-4 text-sm text-gray-500">
+        Wallet Cashback is Cirkle's marketing cost, never revenue: what Cirkle has promised users, what they have
+        redeemed against tickets and plan bills, what lapsed, and what is still outstanding as Cirkle's liability.
+      </p>
+
+      {cashback.loading ? (
+        <SummarySkeleton />
+      ) : cashback.error ? (
+        <div className="rounded-xl border border-gray-200 px-6 py-10 text-center">
+          <p className="text-sm text-gray-600">{errorMessage(cashback.error, "Couldn't load the cashback summary.")}</p>
+          <Button variant="secondary" className="mt-4" onClick={cashback.reload}>Try again</Button>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              label="Outstanding"
+              value={formatPaise(c.totals.outstandingPaise)}
+              hint={`${c.totals.walletsWithCashback} ${c.totals.walletsWithCashback === 1 ? 'wallet holds' : 'wallets hold'} cashback · ${formatPaise(c.totals.expiringSoonPaise)} expires within 30 days`}
+              emphasis
+            />
+            <StatCard label="Granted" value={formatPaise(c.totals.grantedPaise)} hint={`${c.totals.grantedCount} ${c.totals.grantedCount === 1 ? 'grant' : 'grants'}, all time`} />
+            <StatCard label="Spent" value={formatPaise(c.totals.spentPaise)} hint={spentByKindLine(c.spentByKind, formatPaise)} />
+            <StatCard label="Held in checkouts" value={formatPaise(c.totals.heldPaise)} hint="Debited for payments still in progress" />
+            <StatCard label="Expired" value={formatPaise(c.totals.expiredPaise)} hint={`${c.totals.expiredCount} ${c.totals.expiredCount === 1 ? 'grant' : 'grants'} lapsed`} />
+            <StatCard label="Returned" value={formatPaise(c.totals.returnedPaise)} hint="Put back by an admin on a refund" />
+            <StatCard label="Reversed" value={formatPaise(c.totals.reversedPaise)} hint="Grants taken back by an admin" />
+            <StatCard label="Released" value={formatPaise(c.totals.releasedPaise)} hint="Given back when a checkout lapsed unpaid" />
+          </div>
+
+          <div className="mt-6 grid gap-5 lg:grid-cols-2">
+            <section className="rounded-xl border border-gray-200 p-5">
+              <h3 className="text-sm font-semibold text-gray-900">By rule</h3>
+              <p className="mt-1 text-xs text-gray-500">Where the cashback came from, and how much of each is still live.</p>
+              {c.byRule.length === 0 ? (
+                <p className="mt-3 text-sm text-gray-500">No cashback granted yet.</p>
+              ) : (
+                <table className="mt-3 w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs font-semibold tracking-wide text-gray-500 uppercase">
+                      <th className="py-2 pr-4">Rule</th>
+                      <th className="py-2 pr-4 text-right">Grants</th>
+                      <th className="py-2 pr-4 text-right">Granted</th>
+                      <th className="py-2 text-right">Still live</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {c.byRule.map((r) => (
+                      <tr key={r.rule}>
+                        <td className="py-2 pr-4 text-gray-900">{ruleLabel(r.rule)}</td>
+                        <td className="py-2 pr-4 text-right tabular-nums">{r.grantedCount}</td>
+                        <td className="py-2 pr-4 text-right tabular-nums">{formatPaise(r.grantedPaise)}</td>
+                        <td className="py-2 text-right tabular-nums">{formatPaise(r.remainingPaise)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {c.spentByKind.length > 0 && (
+                <p className="mt-4 text-xs text-gray-500">
+                  Spent by place: {c.spentByKind.map((k) => `${kindLabel(k.kind)} ${formatPaise(k.spentPaise)} (${k.spentCount})`).join(' · ')}
+                </p>
+              )}
+            </section>
+
+            <section className="rounded-xl border border-gray-200 p-5">
+              <h3 className="text-sm font-semibold text-gray-900">By month</h3>
+              <p className="mt-1 text-xs text-gray-500">The last twelve months, India time, newest first.</p>
+              <table className="mt-3 w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs font-semibold tracking-wide text-gray-500 uppercase">
+                    <th className="py-2 pr-4">Month</th>
+                    <th className="py-2 pr-4 text-right">Granted</th>
+                    <th className="py-2 pr-4 text-right">Spent</th>
+                    <th className="py-2 pr-4 text-right">Expired</th>
+                    <th className="py-2 text-right">Returned</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {[...c.byMonth].reverse().map((m) => {
+                    const quiet = !m.grantedPaise && !m.spentPaise && !m.expiredPaise && !m.returnedPaise
+                    return (
+                      <tr key={m.month} className={quiet ? 'text-gray-400' : 'text-gray-900'}>
+                        <td className="py-1.5 pr-4">{monthLabel(m.month)}</td>
+                        <td className="py-1.5 pr-4 text-right tabular-nums">{formatPaise(m.grantedPaise)}</td>
+                        <td className="py-1.5 pr-4 text-right tabular-nums">{formatPaise(m.spentPaise)}</td>
+                        <td className="py-1.5 pr-4 text-right tabular-nums">{formatPaise(m.expiredPaise)}</td>
+                        <td className="py-1.5 text-right tabular-nums">{formatPaise(m.returnedPaise)}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </section>
+          </div>
+        </>
+      )}
     </>
   )
 }

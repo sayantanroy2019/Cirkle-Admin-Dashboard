@@ -1,6 +1,6 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getOrder } from '../api/oversight'
+import { getOrder, returnOrderCashback } from '../api/oversight'
 import useAsync from '../hooks/useAsync'
 import { errorMessage } from '../lib/errors'
 import { formatDateTime, formatPaise, fullName, shortId, titleCaseOrDash } from '../lib/format'
@@ -11,6 +11,9 @@ import Badge from '../components/Badge'
 import { ORDER_STATUS_TONE } from '../lib/status'
 import { Phone } from '../components/Contact'
 import Spinner from '../components/Spinner'
+import Alert from '../components/Alert'
+import { useCanRefund } from '../store/authStore'
+import { cashbackPartLabel, cashbackReturnedLabel, returnCashbackPrompt } from '../lib/cashbackReturn'
 
 function Card({ title, children }) {
   return (
@@ -25,6 +28,12 @@ export default function OrderDetailPage() {
   const { id } = useParams()
   const fetcher = useCallback(() => getOrder(id), [id])
   const { data: order, loading, error, reload } = useAsync(fetcher)
+  // The cashback half of a refund (WALLETSHOPS.md §4A.3): refunds are by hand
+  // today, so the admin refunds the money part in Razorpay and returns the
+  // cashback part here. Audited on the backend; needs the refunds capability.
+  const canRefund = useCanRefund()
+  const [notice, setNotice] = useState(null)
+  const [returning, setReturning] = useState(false)
 
   if (loading) {
     return (
@@ -53,6 +62,20 @@ export default function OrderDetailPage() {
 
   const b = order.breakdown ?? {}
 
+  const returnCashback = async () => {
+    const reason = window.prompt(returnCashbackPrompt(order.cashback.amountPaise))
+    if (reason === null) return
+    if (!reason.trim()) { setNotice({ tone: 'error', text: 'A reason is required.' }); return }
+    setReturning(true); setNotice(null)
+    try {
+      const result = await returnOrderCashback(order.id, reason.trim())
+      setNotice({ tone: 'success', text: `Returned ${formatPaise(result.returned.amountPaise)} of cashback to the buyer's wallet.` })
+      await reload()
+    } catch (err) {
+      setNotice({ tone: 'error', text: errorMessage(err, "Couldn't return the cashback.") })
+    } finally { setReturning(false) }
+  }
+
   return (
     <>
       <PageHeader title={`Order ${shortId(order.id)}`}>
@@ -75,6 +98,8 @@ export default function OrderDetailPage() {
         </span>
       </div>
 
+      {notice && <Alert tone={notice.tone} className="mt-4 max-w-4xl" onDismiss={() => setNotice(null)}>{notice.text}</Alert>}
+
       <div className="mt-6 grid max-w-4xl gap-5 md:grid-cols-2">
         <Card title="Price breakdown">
           <DetailList
@@ -86,7 +111,14 @@ export default function OrderDetailPage() {
                 label: `GST${b.gstPercentage != null ? ` (${b.gstPercentage}%)` : ''}`,
                 value: formatPaise(b.gstPaise),
               },
-              { label: 'Total charged', value: formatPaise(b.totalPaise), strong: true },
+              { label: b.cashbackPaise > 0 ? 'Total' : 'Total charged', value: formatPaise(b.totalPaise), strong: !(b.cashbackPaise > 0) },
+              // Paid partly with Cirkle cashback (WALLETSHOPS.md §4A.3): the two halves.
+              ...(b.cashbackPaise > 0
+                ? [
+                    { label: 'Paid with cashback', value: `− ${formatPaise(b.cashbackPaise)}` },
+                    { label: 'Charged to card / UPI', value: formatPaise(b.moneyPaise), strong: true },
+                  ]
+                : []),
             ]}
           />
           <p className="mt-3 text-xs text-gray-500">
@@ -142,6 +174,21 @@ export default function OrderDetailPage() {
                       order.paymentMethodDetail ? ` · ${order.paymentMethodDetail}` : ''
                     }`
                   : null,
+              },
+              {
+                label: 'Cashback',
+                value: order.cashback ? (
+                  <span>
+                    {cashbackPartLabel({ cashbackPaise: b.cashbackPaise, totalPaise: b.totalPaise })}
+                    {cashbackReturnedLabel(order.cashback) ? (
+                      <span className="block text-xs text-gray-500">{cashbackReturnedLabel(order.cashback)}</span>
+                    ) : canRefund ? (
+                      <span className="mt-1.5 block">
+                        <Button variant="secondary" onClick={returnCashback} loading={returning}>Return cashback</Button>
+                      </span>
+                    ) : null}
+                  </span>
+                ) : null,
               },
               {
                 label: 'Razorpay order',

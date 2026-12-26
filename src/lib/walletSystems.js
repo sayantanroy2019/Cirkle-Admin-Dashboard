@@ -22,6 +22,17 @@ export const WALLET_SYSTEMS = [
 
 export const systemLabel = (id) => WALLET_SYSTEMS.find((s) => s.id === id)?.label ?? id
 
+/**
+ * The three places cashback can be spent (WALLETSHOPS.md decision 14), keyed
+ * as the API's `cashbackSpend` object is. Each is a switch an administrative
+ * admin flips at will; off hides the button and the server refuses it.
+ */
+export const SPEND_AVENUES = [
+  { key: 'planHost', label: 'Paying the bill of a plan they posted', hint: 'The Pay bill page of a plan the user hosts.' },
+  { key: 'planJoiner', label: 'Paying the bill of a plan they joined', hint: 'The Pay bill page of a plan the user joined.' },
+  { key: 'ticket', label: 'Buying an event ticket', hint: 'Any event on sale: a trip, a club night, anything.' },
+]
+
 const GRANT_STATUS = {
   live: { label: 'Live', className: 'bg-green-50 text-green-700' },
   spent: { label: 'Spent', className: 'bg-gray-100 text-gray-600' },

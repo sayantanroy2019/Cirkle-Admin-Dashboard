@@ -41,6 +41,15 @@ export const useIsAuthenticated = () => useAuthStore((s) => Boolean(s.token))
 export const useIsAdministrative = () =>
   useAuthStore((s) => s.admin?.role === ADMINISTRATIVE)
 
+/**
+ * The roles the backend gives the `refunds` capability (src/utils/permissions.js
+ * there). Drives the Return cashback buttons; the server still enforces it.
+ */
+export const REFUND_ROLES = [ADMINISTRATIVE, 'business_development']
+
+/** Derived: may this admin refund, and so return the cashback part of a payment? */
+export const useCanRefund = () => useAuthStore((s) => REFUND_ROLES.includes(s.admin?.role))
+
 /** Non-reactive reads/writes for use outside React (e.g. axios interceptors). */
 export const getToken = () => useAuthStore.getState().token
 export const logoutFromAnywhere = () => useAuthStore.getState().logout()

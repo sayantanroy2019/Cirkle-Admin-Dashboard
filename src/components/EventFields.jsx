@@ -3,6 +3,7 @@ import Select from './Select'
 import Textarea from './Textarea'
 import Checkbox from './Checkbox'
 import { EVENT_TYPE_OPTIONS, SOCIAL_REQUIREMENTS } from '../lib/eventForm'
+import { CASHBACK_TYPE_OPTIONS, cashbackAmountLabel } from '../lib/cashbackRule'
 
 /**
  * The event field set, shared by create and edit so the two can't diverge.
@@ -175,6 +176,33 @@ export default function EventFields({
         disabled={disabled}
         placeholder="0"
       />
+
+      {/* Cashback on tickets (WALLETSHOPS.md decision 17, 26 Dec 2026): what a
+          buyer earns back into their Cirkle wallet on this event's tickets, on
+          the part they pay with money, the moment the payment succeeds. Left
+          at "No cashback", the event gives none. */}
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Select
+          label="Cashback on tickets"
+          value={form.cashbackType}
+          onChange={setField('cashbackType')}
+          options={CASHBACK_TYPE_OPTIONS}
+          placeholder="No cashback"
+          disabled={disabled}
+          hint="What a buyer earns back into their Cirkle wallet. Lands when the payment succeeds; only the part paid with money earns."
+        />
+        {form.cashbackType && (
+          <Field
+            label={cashbackAmountLabel(form.cashbackType)}
+            inputMode="decimal"
+            value={form.cashbackAmount}
+            onChange={setField('cashbackAmount')}
+            error={errors.cashbackAmount}
+            disabled={disabled}
+            placeholder={form.cashbackType === 'percent' ? '10' : '50'}
+          />
+        )}
+      </div>
 
       <fieldset>
         <legend className="text-sm font-medium text-gray-700">
